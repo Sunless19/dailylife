@@ -44,7 +44,7 @@ def www():
 def stat_icon(size):
     """White silhouette for the notification bar: the ring and check, no background."""
     mark = make_art.glyph(size, background=False, inset=0.0)
-    alpha = mark.getchannel('A')
+    alpha = mark.getchannel('A').point(lambda a: 255 if a > 140 else 0)
     white = Image.new('RGBA', mark.size, (255, 255, 255, 0))
     white.putalpha(alpha)
     return white
@@ -52,7 +52,7 @@ def stat_icon(size):
 
 def android():
     big = make_art.glyph(1024)
-    fg = make_art.glyph(1024, background=False, inset=0.2)
+    fg = make_art.glyph(1024, background=False, inset=0.15)
     bg = make_art.gradient(432, 432).convert('RGBA')
     for name, scale in DENSITIES.items():
         d = os.path.join(RES, f'mipmap-{name}')

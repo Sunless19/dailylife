@@ -8,8 +8,10 @@ from one codebase and syncs between them through Supabase.
 - **Windows and Linux:** download the installer from
   [Releases](https://github.com/Sunless19/dailylife/releases/latest). It's a real desktop app
   that lives in the system tray, so reminders pop up while its window is closed.
-- **Phone:** open <https://sunless19.github.io/dailylife/> and add it to your home screen.
-  It's a PWA (progressive web app), so it gets its own icon and opens offline.
+- **Android:** install `DailyLife-<version>.apk` from the same Releases page. Reminders are
+  scheduled on the phone, so they arrive even when the app is closed.
+- **iPhone:** open <https://sunless19.github.io/dailylife/> in Safari and add it to your home
+  screen. It's a PWA (progressive web app), so it gets its own icon and opens offline.
 
 Sign in with the same account everywhere to sync.
 
@@ -147,6 +149,7 @@ Then open <http://localhost:5173>.
 | `supabase/push.sql` | Push subscription tables and the once-a-minute schedule |
 | `supabase/functions/send-reminders/index.ts` | Server function that sends due reminders |
 | `desktop/` | Desktop app, build script, installer script and artwork |
+| `mobile/` | Android app shell (Capacitor) and its build preparation |
 | `.github/workflows/release.yml` | Builds the Windows installer and Linux package for each release |
 
 ## Notes

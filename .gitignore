@@ -3,3 +3,7 @@ desktop/build/
 desktop/dist/
 desktop/*.spec
 desktop/version_info.txt
+
+mobile/node_modules/
+mobile/www/
+mobile/android/

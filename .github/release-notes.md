@@ -4,9 +4,16 @@
 | --- | --- | --- |
 | **Windows 10/11** | `DailyLife-Setup-<version>.exe` | Run it. No admin rights needed. It adds DailyLife to the Start menu and to Settings → Apps. |
 | **Linux** (Ubuntu, Debian, Mint, Pop!_OS) | `dailylife_<version>_all.deb` | `sudo apt install ./dailylife_<version>_all.deb`, then open DailyLife from your app menu. |
-| **Phone** (iPhone, Android) | none needed | Open <https://sunless19.github.io/dailylife/> and add it to your home screen. |
+| **Android** | `DailyLife-<version>.apk` | Open the file on your phone and allow installing from your browser or Files app when asked. |
+| **iPhone** | none needed | Open <https://sunless19.github.io/dailylife/> in Safari, then Share → Add to Home Screen. |
 
 Sign in with the same account everywhere and your tasks sync between all of them.
+
+## On Android
+
+- Reminders are scheduled on the phone itself, so they arrive on time even when the app is closed or the phone is offline.
+- The first time, tap **Enable reminders** in the menu and allow notifications.
+- Updates install over the previous version and keep your data.
 
 ## On the desktop
 

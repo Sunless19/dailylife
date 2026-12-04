@@ -157,6 +157,7 @@ function renderSidebar() {
   const pushText = {
     on: `${icon('bell')} Reminders arrive even when the app is closed`,
     desktop: `${icon('bell')} Reminders pop up while DailyLife runs. Closing the window keeps it in the tray`,
+    native: `${icon('bell')} Reminders arrive even when the app is closed`,
     'needs-signin': 'Sign in to get reminders when the app is closed',
     unsupported: 'Install the app (Add to Home Screen) to get reminders when it is closed',
     error: `Closed-app reminders failed to set up: ${esc((push.error || '').slice(0, 80))}`,
@@ -678,6 +679,17 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
 let lastDay = today();
 setInterval(() => { if (today() !== lastDay) { lastDay = today(); renderAll(); } }, 60000);
 
+// Android app: the back button closes the open panel first, then leaves the app.
+if (notify.isNative && window.Capacitor) {
+  const capApp = window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('App') : window.Capacitor.Plugins?.App;
+  capApp?.addListener('backButton', () => {
+    if (document.body.classList.contains('detail-open')) closeDetail();
+    else if (document.body.classList.contains('drawer-open')) document.body.classList.remove('drawer-open');
+    else capApp.minimizeApp();
+  });
+}
+notify.setOnOpenTask((id) => { if (store.getTask(id)) openTask(id); });
+
 store.subscribe(() => renderAll());
 notify.setOnChange(() => renderSidebar());
 
@@ -688,5 +700,5 @@ notify.setOnChange(() => renderSidebar());
   notify.start();
   const qs = new URLSearchParams(location.search).get('task');
   if (qs && store.getTask(qs)) openTask(qs);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
+  if ('serviceWorker' in navigator && !notify.isNative) navigator.serviceWorker.register('sw.js').catch(console.error);
 })();

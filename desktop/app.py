@@ -199,32 +199,6 @@ def start_tray():
         pystray.MenuItem('Quit DailyLife', quit_app),
     ))
     tray.run_detached()
-    if IS_WIN and getattr(sys, 'frozen', False):
-        threading.Timer(5, promote_tray_icon).start()
-
-
-def promote_tray_icon():
-    """Windows 11 puts new tray icons in the hidden overflow (^). Show DailyLife's icon in the
-    visible tray once; if you hide it later, Windows records IsPromoted=0 and this leaves it."""
-    import winreg
-    base = r'Control Panel\NotifyIconSettings'
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base) as root:
-            for i in range(winreg.QueryInfoKey(root)[0]):
-                name = winreg.EnumKey(root, i)
-                with winreg.OpenKey(root, name, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
-                    try:
-                        path = winreg.QueryValueEx(k, 'ExecutablePath')[0]
-                    except OSError:
-                        continue
-                    if os.path.normcase(path) != os.path.normcase(sys.executable):
-                        continue
-                    try:
-                        winreg.QueryValueEx(k, 'IsPromoted')
-                    except OSError:
-                        winreg.SetValueEx(k, 'IsPromoted', 0, winreg.REG_DWORD, 1)
-    except OSError:
-        pass
 
 
 def main():

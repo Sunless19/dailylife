@@ -1,0 +1,12 @@
+{
+  "name": "dailylife-mobile",
+  "private": true,
+  "description": "Android app shell for DailyLife (Capacitor). Built by the Release workflow.",
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/app": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/local-notifications": "^7.0.0"
+  }
+}

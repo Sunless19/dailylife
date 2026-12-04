@@ -26,8 +26,9 @@ def gradient(w, h, a=TOP, b=BOTTOM):
     return img
 
 
-def glyph(size, full_bleed=False):
-    """The mark: a check inside a ring, with a small sun dot. Returns RGBA."""
+def glyph(size, full_bleed=False, background=True, inset=None):
+    """The mark: a check inside a ring, with a small sun dot. Returns RGBA.
+    background=False draws only the white mark and sun (Android adaptive icon foreground)."""
     s = size * 4  # draw large, scale down for smooth edges
     img = Image.new('RGBA', (s, s), (0, 0, 0, 0))
     bg = gradient(s, s)
@@ -37,16 +38,19 @@ def glyph(size, full_bleed=False):
         md.rectangle([0, 0, s, s], fill=255)
     else:
         md.rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.23), fill=255)
-    img.paste(bg, (0, 0), mask)
-
-    # Soft top highlight for depth.
-    hl = Image.new('L', (s, s), 0)
-    ImageDraw.Draw(hl).ellipse([-s * 0.3, -s * 0.85, s * 1.3, s * 0.42], fill=46)
-    hl = ImageChops.multiply(hl.filter(ImageFilter.GaussianBlur(s * 0.04)), mask)
-    img.paste(Image.new('RGBA', (s, s), (255, 255, 255, 255)), (0, 0), hl)
+    if background:
+        img.paste(bg, (0, 0), mask)
+        # Soft top highlight for depth.
+        hl = Image.new('L', (s, s), 0)
+        ImageDraw.Draw(hl).ellipse([-s * 0.3, -s * 0.85, s * 1.3, s * 0.42], fill=46)
+        hl = ImageChops.multiply(hl.filter(ImageFilter.GaussianBlur(s * 0.04)), mask)
+        img.paste(Image.new('RGBA', (s, s), (255, 255, 255, 255)), (0, 0), hl)
+    else:
+        mask = Image.new('L', (s, s), 255)
 
     d = ImageDraw.Draw(img)
-    inset = 0.12 if full_bleed else 0  # maskable icons keep content in the safe zone
+    if inset is None:
+        inset = 0.12 if full_bleed else 0  # maskable icons keep content in the safe zone
     c = s / 2
     r = s * (0.30 - inset * 0.5)
     w = int(s * 0.055)

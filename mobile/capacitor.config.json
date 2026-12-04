@@ -1,0 +1,14 @@
+{
+  "appId": "com.sunless19.dailylife",
+  "appName": "DailyLife",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_dailylife",
+      "iconColor": "#5B6CF6"
+    }
+  }
+}

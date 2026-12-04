@@ -1,6 +1,8 @@
 // Reminders, two ways:
 // 1. Push (app closed): once notifications are allowed and you're signed in, this device is
 //    registered in Supabase and the send-reminders Edge Function pushes each reminder.
+// 3. Android app (Capacitor): every upcoming reminder is scheduled on the phone itself, so it
+//    fires on time even when the app is closed or offline, with no server involved.
 // 2. In-app (fallback): checks every 20 seconds while the app is open. Covers local-only mode
 //    and push not being set up. Both use the task id as the notification tag, so when both
 //    fire you get one notification, not two.
@@ -16,15 +18,27 @@ let onChange = () => {};
 // The desktop app (desktop/app.py) serves the page from this fixed address and shows
 // reminders as Windows notifications itself, while it runs in the tray.
 export const isDesktop = location.origin === 'http://127.0.0.1:47821';
+const cap = window.Capacitor;
+export const isNative = !!cap?.isNativePlatform?.();
+const LN = isNative ? (cap.registerPlugin ? cap.registerPlugin('LocalNotifications') : cap.Plugins?.LocalNotifications) : null;
+let nativePerm = 'default';   // granted | denied | default
+let onOpenTask = () => {};
+export const setOnOpenTask = (fn) => { onOpenTask = fn; };
 
 export const setOnChange = (fn) => { onChange = fn; };
-export const supported = () => isDesktop || 'Notification' in window;
-export const permission = () => (isDesktop ? 'granted' : supported() ? Notification.permission : 'unsupported');
+export const supported = () => isDesktop || !!LN || 'Notification' in window;
+export function permission() {
+  if (isDesktop) return 'granted';
+  if (LN) return nativePerm;
+  return supported() ? Notification.permission : 'unsupported';
+}
+const mapPerm = (p) => (p === 'granted' ? 'granted' : p === 'denied' ? 'denied' : 'default');
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window;
 
 // What the sidebar should say about closed-app reminders.
 export function pushStatus() {
   if (isDesktop) return { state: 'desktop' };
+  if (LN) return { state: nativePerm === 'granted' ? 'native' : 'needs-permission' };
   if (!store.isConfigured()) return { state: 'not-configured' };
   if (!pushSupported()) return { state: 'unsupported' };
   if (!store.getUser()) return { state: 'needs-signin' };
@@ -33,6 +47,12 @@ export function pushStatus() {
 }
 
 export async function requestPermission() {
+  if (LN) {
+    nativePerm = mapPerm((await LN.requestPermissions()).display);
+    scheduleNative();
+    onChange();
+    return nativePerm;
+  }
   if (!supported()) return 'unsupported';
   const p = await Notification.requestPermission();
   if (p === 'granted') ensurePush();
@@ -52,7 +72,7 @@ function sameKey(buf, bytes) {
 
 let ensuring = null;
 export function ensurePush() {
-  if (isDesktop || !store.getUser() || !pushSupported() || permission() !== 'granted') return Promise.resolve();
+  if (isDesktop || LN || !store.getUser() || !pushSupported() || permission() !== 'granted') return Promise.resolve();
   if (ensuring) return ensuring;
   ensuring = (async () => {
     try {
@@ -96,8 +116,45 @@ async function show(task) {
   else new Notification(title, opts);
 }
 
+// Stable 31-bit notification id from a task id (Android needs an integer).
+function notifId(taskId) {
+  let h = 0;
+  for (const c of taskId) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+  return Math.abs(h) || 1;
+}
+
+// Replace everything scheduled on the phone with the upcoming reminders.
+let scheduling = Promise.resolve();
+let scheduleTimer = null;
+function scheduleNative() {
+  if (!LN || nativePerm !== 'granted') return;
+  clearTimeout(scheduleTimer);
+  scheduleTimer = setTimeout(() => {
+    scheduling = scheduling.then(async () => {
+      const now = Date.now();
+      const upcoming = store.tasks()
+        .filter((t) => t.reminder_at && !t.completed_at && Date.parse(t.reminder_at) > now)
+        .sort((a, b) => Date.parse(a.reminder_at) - Date.parse(b.reminder_at))
+        .slice(0, 60);
+      const pending = (await LN.getPending()).notifications || [];
+      if (pending.length) await LN.cancel({ notifications: pending.map((n) => ({ id: n.id })) });
+      if (upcoming.length) {
+        await LN.schedule({
+          notifications: upcoming.map((t) => ({
+            id: notifId(t.id),
+            title: t.title || 'Reminder',
+            body: t.notes ? t.notes.slice(0, 120) : 'Reminder from DailyLife',
+            schedule: { at: new Date(t.reminder_at), allowWhileIdle: true },
+            extra: { taskId: t.id },
+          })),
+        });
+      }
+    }).catch((e) => console.error('Scheduling reminders failed', e));
+  }, 500);
+}
+
 function check() {
-  if (permission() !== 'granted') return;
+  if (LN || permission() !== 'granted') return;
   const nowMs = Date.now();
   let changed = false;
   for (const t of store.tasks()) {
@@ -120,7 +177,19 @@ function check() {
   }
 }
 
+async function startNative() {
+  try { nativePerm = mapPerm((await LN.checkPermissions()).display); } catch { nativePerm = 'default'; }
+  onChange();
+  LN.addListener('localNotificationActionPerformed', (e) => {
+    const id = e.notification?.extra?.taskId;
+    if (id) onOpenTask(id);
+  });
+  store.subscribe(scheduleNative);
+  scheduleNative();
+}
+
 export function start() {
+  if (LN) { startNative(); return; }
   check();
   setInterval(check, 20000);
   document.addEventListener('visibilitychange', check);

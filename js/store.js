@@ -253,7 +253,7 @@ export function updateTask(id, patch) {
   put('tasks', { ...t, ...patch, updated_at: now() });
 }
 
-export const deleteTask = (id) => updateTask(id, { deleted_at: now() });
+export const deleteTask = (id) => { if (!data.tasks.get(id)?.locked) updateTask(id, { deleted_at: now() }); };
 
 // Completing a recurring task spawns its next occurrence (steps reset, reminder
 // moved by the same number of days as the due date).
@@ -292,6 +292,7 @@ export function updateList(id, patch) {
 }
 
 export function deleteList(id) {
-  for (const t of tasks()) if (t.list_id === id) deleteTask(t.id);
+  // Locked tasks can't be deleted without their password: they move to Tasks instead.
+  for (const t of tasks()) if (t.list_id === id) (t.locked ? updateTask(t.id, { list_id: null }) : deleteTask(t.id));
   updateList(id, { deleted_at: now() });
 }

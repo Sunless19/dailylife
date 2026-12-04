@@ -59,6 +59,21 @@
     </form>
   </dialog>
 
+  <dialog id="lock-dialog">
+    <form id="lock-form" autocomplete="off">
+      <h2>Lock this task</h2>
+      <p class="muted small">The title, notes, steps and links get encrypted with this password. Locked tasks can't be deleted or completed without it.</p>
+      <p class="warn-text small"><strong>There's no way to recover a forgotten password.</strong> Without it, the task's contents are gone for good.</p>
+      <label>Password<input id="lock-password" type="password" autocomplete="new-password" required></label>
+      <label>Repeat password<input id="lock-password2" type="password" autocomplete="new-password" required></label>
+      <div id="lock-error" class="error" role="alert"></div>
+      <div class="auth-actions">
+        <button type="button" id="lock-cancel" class="btn ghost">Cancel</button>
+        <button type="submit" class="btn primary">Lock task</button>
+      </div>
+    </form>
+  </dialog>
+
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

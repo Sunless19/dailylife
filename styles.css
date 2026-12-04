@@ -258,10 +258,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb
 /* ---------- auth dialog ---------- */
 dialog { border: 1px solid var(--border); border-radius: 14px; padding: 0; background: var(--surface); color: var(--text); width: min(400px, calc(100vw - 32px)); }
 dialog::backdrop { background: rgba(10, 12, 16, .45); }
-#auth-form { padding: 22px; display: flex; flex-direction: column; gap: 12px; }
-#auth-form h2 { margin: 0; font-size: 19px; }
-#auth-form p { margin: 0; }
-#auth-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 550; }
+#auth-form, #lock-form { padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+#auth-form h2, #lock-form h2 { margin: 0; font-size: 19px; }
+#auth-form p, #lock-form p { margin: 0; }
+#auth-form label, #lock-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 550; }
 .error { color: var(--danger); font-size: 13px; min-height: 1em; }
 .auth-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .auth-actions .btn.ghost { margin-right: auto; }
@@ -301,3 +301,23 @@ dialog::backdrop { background: rgba(10, 12, 16, .45); }
 .push-note .ic { width: 14px; height: 14px; margin-top: 1px; }
 .push-note.on { color: var(--c-completed); }
 .push-note.error { color: var(--danger); }
+
+/* ---------- locked tasks ---------- */
+.locked-title { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-style: italic; }
+.locked-title .ic, .title-lock { width: 14px; height: 14px; }
+.title-lock { margin-right: 6px; vertical-align: -2px; color: var(--accent); }
+.lock-card { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 28px 20px; }
+.lock-card h2 { margin: 0; font-size: 18px; }
+.lock-card p { margin: 0; }
+.lock-card input { width: 100%; text-align: center; }
+.lock-glyph { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--brand); color: #fff; box-shadow: 0 6px 18px rgba(91, 92, 246, .35); }
+.lock-glyph .ic { width: 26px; height: 26px; }
+.lock-meta { display: flex; justify-content: center; gap: 6px; align-items: center; margin-top: 10px; }
+.lock-meta .ic { width: 14px; height: 14px; }
+.lock-banner { display: flex; gap: 8px; align-items: center; margin: 0 16px 4px; padding: 8px 12px; border-radius: 8px; font-size: 12.5px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.lock-banner .ic { width: 14px; height: 14px; }
+.warn-text { color: var(--danger); margin: 0; }
+.detail-head .btn.small .ic { width: 14px; height: 14px; }
+.detail-head { gap: 6px; }
+.detail-head > span { flex: 1; }

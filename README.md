@@ -30,6 +30,10 @@ Sign in with the same account everywhere to sync.
 - **Reminders**, with quick picks: on the due date at 9:00, 1 day, 1 week or 1 month before.
 - **Repeat** daily, on weekdays, weekly, monthly or yearly, every N units. When you complete a
   repeating task, the next one is created with its due date and reminder moved forward.
+- **Password lock**: encrypt a task's title, notes, steps and links with a password
+  (AES-256, key derived with PBKDF2; the password is never stored). Locked tasks can't be
+  deleted or completed until you unlock them and remove the lock. Needs
+  [supabase/lock.sql](supabase/lock.sql) run once. A forgotten password can't be recovered.
 - **Search** across titles, notes and steps. **Sort** each view by Smart, Due date, Priority,
   Newest or A–Z.
 - Keyboard: `n` adds a task, `/` searches, `Esc` closes the open panel.

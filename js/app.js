@@ -1,5 +1,6 @@
 import * as store from './store.js';
 import * as notify from './notify.js';
+import * as lock from './lock.js';
 import {
   todayStr, toDateStr, addDays, addMonths, parseDate, dueLabel, distanceLabel, plannedGroup,
   recurrenceLabel, formatReminder, isoToLocalInput, localInputToIso, daysBetween,
@@ -28,6 +29,8 @@ const P = {
   back: '<path d="M15 18l-6-6 6-6"/>',
   chevron: '<path d="M6 9l6 6 6-6"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-1.9"/>',
   edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
 };
 const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name]}</svg>`;
@@ -113,6 +116,12 @@ function sortTasks(arr, mode) {
 
 const countOpen = (type, id) => store.tasks().filter((t) => !t.completed_at && inView(t, type, id)).length;
 
+// The UI reads tasks through the lock layer (decrypted while unlocked on this device)
+// and writes through it (edits to a locked task are re-encrypted before saving).
+const getTask = (id) => lock.view(store.getTask(id));
+const updateTask = (id, patch) => lock.update(id, patch);
+const sealed = (t) => lock.isLocked(t) && !lock.isOpen(t.id);
+
 // ---------- rendering ----------
 
 // Skip re-rendering a container while the user is typing in it.
@@ -192,6 +201,7 @@ function renderHead() {
 }
 
 function taskRow(t) {
+  t = lock.view(t);
   const meta = [];
   const t0 = today();
   if (t.my_day === t0 && ui.view.type !== 'myday') meta.push(`<span>${icon('sun')} My Day</span>`);
@@ -215,7 +225,7 @@ function taskRow(t) {
   return `<li class="task p${t.priority} ${t.completed_at ? 'done' : ''} ${ui.selected === t.id ? 'selected' : ''}" data-id="${t.id}">
     <button class="check" data-action="toggle" aria-label="${t.completed_at ? 'Mark not done' : 'Mark done'}">${icon('check')}</button>
     <div class="task-body" data-action="open">
-      <div class="task-title">${esc(t.title)}</div>
+      <div class="task-title">${sealed(t) ? `<span class="locked-title">${icon('lock')} Locked task</span>` : `${lock.isLocked(t) ? icon('unlock', 'title-lock') : ''}${esc(t.title)}`}</div>
       ${meta.length ? `<div class="task-meta">${meta.join('<i>•</i>')}</div>` : ''}
     </div>
     <button class="star ${t.important ? 'on' : ''}" data-action="star" aria-label="Important">${icon('star')}</button>
@@ -292,7 +302,7 @@ function chip(action, value, label, active = false) {
 
 function renderDetail(force = false) {
   const el = $('#detail');
-  const t = ui.selected && store.getTask(ui.selected);
+  const t = ui.selected && getTask(ui.selected);
   if (!t) {
     el.hidden = true;
     document.body.classList.remove('detail-open');
@@ -300,6 +310,7 @@ function renderDetail(force = false) {
   }
   el.hidden = false;
   document.body.classList.add('detail-open');
+  if (sealed(t)) { renderLocked(el, t, force); return; }
   const t0 = today();
   const inMyDay = t.my_day === t0;
   const rec = t.recurrence || { freq: '', interval: 1 };
@@ -317,8 +328,13 @@ function renderDetail(force = false) {
     <div class="detail-head">
       <button class="icon-btn" data-action="close-detail" aria-label="Close">${icon('back', 'only-mobile-ic')}${icon('x', 'only-desktop-ic')}</button>
       <span class="muted small">${t.completed_at ? 'Completed' : ''}</span>
-      <button class="icon-btn" data-action="delete-task" title="Delete task">${icon('trash')}</button>
+      ${lock.isLocked(t)
+        ? `<button class="btn small ghost" data-action="remove-lock" title="Store this task without a password">${icon('unlock')} Remove lock</button>
+           <button class="btn small" data-action="relock" title="Lock it again now">${icon('lock')} Lock</button>`
+        : `<button class="icon-btn" data-action="lock-task" title="Lock with a password">${icon('lock')}</button>
+           <button class="icon-btn" data-action="delete-task" title="Delete task">${icon('trash')}</button>`}
     </div>
+    ${lock.isLocked(t) ? `<div class="lock-banner">${icon('unlock')} Unlocked on this device until you close it. Changes are saved encrypted.</div>` : ''}
     <div class="detail-scroll">
       <div class="card title-card ${t.completed_at ? 'done' : ''}">
         <div class="title-row">
@@ -396,6 +412,30 @@ function renderDetail(force = false) {
   autosize(el.querySelector('.title-input'));
 }
 
+function renderLocked(el, t, force) {
+  const bits = [];
+  if (t.due_date) bits.push(`${icon('calendar')} ${dueLabel(t.due_date)}`);
+  if (t.reminder_at && !t.completed_at) bits.push(`${icon('bell')} ${formatReminder(t.reminder_at)}`);
+  safeSet(el, `
+    <div class="detail-head">
+      <button class="icon-btn" data-action="close-detail" aria-label="Close">${icon('back', 'only-mobile-ic')}${icon('x', 'only-desktop-ic')}</button>
+      <span class="muted small">${t.completed_at ? 'Completed' : ''}</span>
+      <span></span>
+    </div>
+    <div class="detail-scroll">
+      <form class="card lock-card" id="unlock-form" autocomplete="off">
+        <div class="lock-glyph">${icon('lock')}</div>
+        <h2>This task is locked</h2>
+        <p class="muted small">Its title, notes, steps and links are encrypted. Enter the password to open it.</p>
+        <input type="password" id="unlock-password" placeholder="Password" autocomplete="off" required>
+        <div class="error" id="unlock-error" role="alert"></div>
+        <button type="submit" class="btn primary block">${icon('unlock')} Unlock</button>
+      </form>
+      ${bits.length ? `<div class="muted small center lock-meta">${bits.join(' · ')}</div>` : ''}
+    </div>`, force);
+  if (force) setTimeout(() => el.querySelector('#unlock-password')?.focus(), 50);
+}
+
 function autosize(ta) {
   if (!ta) return;
   ta.style.height = 'auto';
@@ -413,12 +453,14 @@ function renderAll(viewChanged = false) {
 // ---------- actions ----------
 
 function openTask(id) {
+  if (ui.selected && ui.selected !== id) lock.relock(ui.selected);
   ui.selected = id;
   renderTasks();
   renderDetail(true);
 }
 
 function closeDetail() {
+  if (ui.selected) lock.relock(ui.selected);
   ui.selected = null;
   renderTasks();
   renderDetail();
@@ -485,17 +527,27 @@ document.addEventListener('click', (e) => {
   const action = el.dataset.action;
   const row = el.closest('[data-id]');
   const id = el.dataset.id || row?.dataset.id || ui.selected;
-  const t = id && store.getTask(id);
-  const sel = ui.selected && store.getTask(ui.selected);
+  const t = id && getTask(id);
+  const sel = ui.selected && getTask(ui.selected);
 
   switch (action) {
     case 'nav': setView(el.dataset.view === 'list' ? { type: 'list', id: el.dataset.id } : { type: el.dataset.view }); break;
     case 'menu': document.body.classList.add('drawer-open'); break;
     case 'scrim': document.body.classList.remove('drawer-open'); break;
-    case 'toggle': store.toggleComplete(id); break;
-    case 'star': store.updateTask(id, { important: !t.important }); break;
+    case 'toggle':
+      if (sealed(store.getTask(id))) openTask(id); // locked: needs the password first
+      else store.toggleComplete(id);
+      break;
+    case 'star': updateTask(id, { important: !t.important }); break;
+    case 'lock-task': openLockDialog(); break;
+    case 'relock': lock.relock(sel.id); renderTasks(); renderDetail(true); break;
+    case 'remove-lock':
+      if (confirm('Remove the lock? The task will be stored without a password again.')) {
+        lock.removeLock(sel.id).then(() => { renderTasks(); renderDetail(true); });
+      }
+      break;
     case 'open': openTask(id); break;
-    case 'sugg-add': store.updateTask(id, { my_day: today() }); break;
+    case 'sugg-add': updateTask(id, { my_day: today() }); break;
     case 'close-detail': closeDetail(); break;
     case 'toggle-section': {
       const k = el.dataset.key;
@@ -505,20 +557,21 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'delete-task':
+      if (lock.isLocked(sel)) { alert('This task is locked. Unlock it and remove the lock before deleting it.'); break; }
       if (confirm(`Delete “${sel.title}”?`)) { store.deleteTask(sel.id); closeDetail(); }
       break;
-    case 'myday-add': store.updateTask(sel.id, { my_day: today() }); break;
-    case 'myday-remove': store.updateTask(sel.id, { my_day: null }); break;
-    case 'set-priority': store.updateTask(sel.id, { priority: Number(el.dataset.value) }); break;
-    case 'due-quick': store.updateTask(sel.id, { due_date: quickDue(el.dataset.value) }); break;
-    case 'due-clear': store.updateTask(sel.id, { due_date: null }); break;
-    case 'rem-quick': store.updateTask(sel.id, { reminder_at: quickReminder(el.dataset.value, sel) }); break;
-    case 'rem-clear': store.updateTask(sel.id, { reminder_at: null }); break;
+    case 'myday-add': updateTask(sel.id, { my_day: today() }); break;
+    case 'myday-remove': updateTask(sel.id, { my_day: null }); break;
+    case 'set-priority': updateTask(sel.id, { priority: Number(el.dataset.value) }); break;
+    case 'due-quick': updateTask(sel.id, { due_date: quickDue(el.dataset.value) }); break;
+    case 'due-clear': updateTask(sel.id, { due_date: null }); break;
+    case 'rem-quick': updateTask(sel.id, { reminder_at: quickReminder(el.dataset.value, sel) }); break;
+    case 'rem-clear': updateTask(sel.id, { reminder_at: null }); break;
     case 'step-toggle':
-      store.updateTask(sel.id, { steps: sel.steps.map((s) => (s.id === el.dataset.step ? { ...s, done: !s.done } : s)) });
+      updateTask(sel.id, { steps: sel.steps.map((s) => (s.id === el.dataset.step ? { ...s, done: !s.done } : s)) });
       break;
-    case 'step-delete': store.updateTask(sel.id, { steps: sel.steps.filter((s) => s.id !== el.dataset.step) }); break;
-    case 'link-delete': store.updateTask(sel.id, { links: sel.links.filter((_, i) => i !== Number(el.dataset.index)) }); break;
+    case 'step-delete': updateTask(sel.id, { steps: sel.steps.filter((s) => s.id !== el.dataset.step) }); break;
+    case 'link-delete': updateTask(sel.id, { links: sel.links.filter((_, i) => i !== Number(el.dataset.index)) }); break;
     case 'rename-list': {
       const l = store.getList(ui.view.id);
       const name = prompt('Rename list', l.name);
@@ -527,8 +580,10 @@ document.addEventListener('click', (e) => {
     }
     case 'delete-list': {
       const l = store.getList(ui.view.id);
-      const n = store.tasks().filter((x) => x.list_id === l.id).length;
-      if (confirm(`Delete list “${l.name}”${n ? ` and its ${n} task${n === 1 ? '' : 's'}` : ''}?`)) {
+      const n = store.tasks().filter((x) => x.list_id === l.id && !x.locked).length;
+      const nl = store.tasks().filter((x) => x.list_id === l.id && x.locked).length;
+      const keep = nl ? ` ${nl} locked task${nl === 1 ? '' : 's'} will move to Tasks.` : '';
+      if (confirm(`Delete list “${l.name}”${n ? ` and its ${n} task${n === 1 ? '' : 's'}` : ''}?${keep}`)) {
         store.deleteList(l.id);
         setView({ type: 'myday' });
       }
@@ -544,27 +599,27 @@ document.addEventListener('change', (e) => {
   const f = e.target.dataset.field;
   if (!f) return;
   const v = e.target.value;
-  const sel = ui.selected && store.getTask(ui.selected);
+  const sel = ui.selected && getTask(ui.selected);
   switch (f) {
     case 'sort':
       ui.sort[viewKey()] = v;
       localStorage.setItem('dailylife.sort', JSON.stringify(ui.sort));
       renderTasks();
       break;
-    case 'title': if (v.trim()) store.updateTask(sel.id, { title: v.trim().replace(/\s*\n\s*/g, ' ') }); break;
-    case 'notes': store.updateTask(sel.id, { notes: v }); break;
-    case 'due': store.updateTask(sel.id, { due_date: v || null }); break;
-    case 'reminder': store.updateTask(sel.id, { reminder_at: localInputToIso(v) }); break;
+    case 'title': if (v.trim()) updateTask(sel.id, { title: v.trim().replace(/\s*\n\s*/g, ' ') }); break;
+    case 'notes': updateTask(sel.id, { notes: v }); break;
+    case 'due': updateTask(sel.id, { due_date: v || null }); break;
+    case 'reminder': updateTask(sel.id, { reminder_at: localInputToIso(v) }); break;
     case 'repeat-freq':
-      store.updateTask(sel.id, { recurrence: v ? { freq: v, interval: sel.recurrence?.interval || 1 } : null });
+      updateTask(sel.id, { recurrence: v ? { freq: v, interval: sel.recurrence?.interval || 1 } : null });
       renderDetail(true);
       break;
     case 'repeat-interval':
-      store.updateTask(sel.id, { recurrence: { ...sel.recurrence, interval: Math.max(1, Number(v) || 1) } });
+      updateTask(sel.id, { recurrence: { ...sel.recurrence, interval: Math.max(1, Number(v) || 1) } });
       break;
-    case 'list': store.updateTask(sel.id, { list_id: v || null }); break;
+    case 'list': updateTask(sel.id, { list_id: v || null }); break;
     case 'step-title':
-      store.updateTask(sel.id, { steps: sel.steps.map((s) => (s.id === e.target.dataset.step ? { ...s, title: v } : s)) });
+      updateTask(sel.id, { steps: sel.steps.map((s) => (s.id === e.target.dataset.step ? { ...s, title: v } : s)) });
       break;
   }
 });
@@ -582,7 +637,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('keydown', (e) => {
   const tgt = e.target;
   const f = tgt.dataset?.field;
-  const sel = ui.selected && store.getTask(ui.selected);
+  const sel = ui.selected && getTask(ui.selected);
 
   if (e.key === 'Enter' && tgt.id === 'add-input') {
     addTask(tgt.value);
@@ -602,7 +657,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Enter' && f === 'step-new' && tgt.value.trim()) {
-    store.updateTask(sel.id, { steps: [...sel.steps, { id: crypto.randomUUID(), title: tgt.value.trim(), done: false }] });
+    updateTask(sel.id, { steps: [...sel.steps, { id: crypto.randomUUID(), title: tgt.value.trim(), done: false }] });
     renderDetail(true);
     $('#detail [data-field="step-new"]').focus();
     return;
@@ -612,7 +667,7 @@ document.addEventListener('keydown', (e) => {
     if (url) {
       let label = url;
       try { const u = new URL(url); label = u.hostname.replace(/^www\./, '') + (u.pathname.length > 1 ? u.pathname : ''); } catch {}
-      store.updateTask(sel.id, { links: [...sel.links, { url, label }] });
+      updateTask(sel.id, { links: [...sel.links, { url, label }] });
       renderDetail(true);
       $('#detail [data-field="link-new"]').focus();
     } else {
@@ -633,6 +688,54 @@ document.addEventListener('keydown', (e) => {
   if (!typing && (e.key === 'n' || e.key === '/')) {
     e.preventDefault();
     (e.key === '/' ? $('#search') : $('#add-input')).focus();
+  }
+});
+
+// ---------- lock dialogs ----------
+
+function openLockDialog() {
+  const d = $('#lock-dialog');
+  $('#lock-error').textContent = '';
+  $('#lock-form').reset();
+  d.showModal();
+}
+
+$('#lock-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pw = $('#lock-password').value;
+  const err = $('#lock-error');
+  if (pw.length < 4) { err.textContent = 'Use at least 4 characters.'; return; }
+  if (pw !== $('#lock-password2').value) { err.textContent = 'The passwords don\'t match.'; return; }
+  const btn = e.submitter;
+  btn.disabled = true;
+  try {
+    await lock.lock(ui.selected, pw);
+    $('#lock-dialog').close();
+    $('#lock-form').reset(); // don't leave the password sitting in the page
+    renderTasks();
+    renderDetail(true);
+  } catch (ex) {
+    err.textContent = ex.message || String(ex);
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#lock-cancel').addEventListener('click', () => { $('#lock-form').reset(); $('#lock-dialog').close(); });
+
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'unlock-form') return;
+  e.preventDefault();
+  const input = $('#unlock-password');
+  const btn = e.target.querySelector('button[type=submit]');
+  btn.disabled = true;
+  try {
+    await lock.unlock(ui.selected, input.value);
+    renderTasks();
+    renderDetail(true);
+  } catch (ex) {
+    $('#unlock-error').textContent = ex.message || String(ex);
+    input.select();
+    btn.disabled = false;
   }
 });
 
@@ -672,7 +775,7 @@ $('#auth-cancel').addEventListener('click', () => $('#auth').close());
 
 // Opening the app from a reminder notification jumps to that task.
 navigator.serviceWorker?.addEventListener('message', (e) => {
-  if (e.data?.type === 'open-task' && store.getTask(e.data.taskId)) openTask(e.data.taskId);
+  if (e.data?.type === 'open-task' && getTask(e.data.taskId)) openTask(e.data.taskId);
 });
 
 // Re-render at midnight-ish so "Today", My Day and Overdue roll over.
@@ -688,7 +791,7 @@ if (notify.isNative && window.Capacitor) {
     else capApp.minimizeApp();
   });
 }
-notify.setOnOpenTask((id) => { if (store.getTask(id)) openTask(id); });
+notify.setOnOpenTask((id) => { if (getTask(id)) openTask(id); });
 
 store.subscribe(() => renderAll());
 notify.setOnChange(() => renderSidebar());
@@ -699,6 +802,6 @@ notify.setOnChange(() => renderSidebar());
   renderAll(true);
   notify.start();
   const qs = new URLSearchParams(location.search).get('task');
-  if (qs && store.getTask(qs)) openTask(qs);
+  if (qs && getTask(qs)) openTask(qs);
   if ('serviceWorker' in navigator && !notify.isNative) navigator.serviceWorker.register('sw.js').catch(console.error);
 })();

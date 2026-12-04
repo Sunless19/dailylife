@@ -1,3 +1,7 @@
+## New in this version
+
+- **Password-locked tasks.** Open a task and tap the lock icon. Its title, notes, steps and links are encrypted with your password. Locked tasks can't be deleted or completed until you unlock them and remove the lock. There's no password recovery: forget it and the contents are gone.
+
 ## Download
 
 | Platform | File | How to install |

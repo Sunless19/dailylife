@@ -88,13 +88,14 @@ jobs:
           npx cap add android
           python prepare.py android
           npx cap sync android
+      - uses: gradle/actions/setup-gradle@v4   # caches Gradle downloads between runs
       - name: Build and sign the APK
         working-directory: mobile/android
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          ./gradlew assembleRelease --no-daemon -q
+          ./gradlew assembleRelease -q || (sleep 60 && ./gradlew assembleRelease -q)
           VERSION=$(cat ../../desktop/VERSION)
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           echo "$KS_B64" | base64 -d > release.p12

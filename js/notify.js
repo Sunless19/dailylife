@@ -13,13 +13,18 @@ let pushState = 'pending';   // pending | on | error
 let pushError = '';
 let onChange = () => {};
 
+// The desktop app (desktop/app.py) serves the page from this fixed address and shows
+// reminders as Windows notifications itself, while it runs in the tray.
+export const isDesktop = location.origin === 'http://127.0.0.1:47821';
+
 export const setOnChange = (fn) => { onChange = fn; };
-export const supported = () => 'Notification' in window;
-export const permission = () => (supported() ? Notification.permission : 'unsupported');
+export const supported = () => isDesktop || 'Notification' in window;
+export const permission = () => (isDesktop ? 'granted' : supported() ? Notification.permission : 'unsupported');
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window;
 
 // What the sidebar should say about closed-app reminders.
 export function pushStatus() {
+  if (isDesktop) return { state: 'desktop' };
   if (!store.isConfigured()) return { state: 'not-configured' };
   if (!pushSupported()) return { state: 'unsupported' };
   if (!store.getUser()) return { state: 'needs-signin' };
@@ -47,7 +52,7 @@ function sameKey(buf, bytes) {
 
 let ensuring = null;
 export function ensurePush() {
-  if (!store.getUser() || !pushSupported() || permission() !== 'granted') return Promise.resolve();
+  if (isDesktop || !store.getUser() || !pushSupported() || permission() !== 'granted') return Promise.resolve();
   if (ensuring) return ensuring;
   ensuring = (async () => {
     try {
@@ -75,6 +80,10 @@ export function ensurePush() {
 
 async function show(task) {
   const title = task.title || 'Reminder';
+  if (isDesktop) {
+    window.pywebview?.api?.notify(title, task.notes ? task.notes.slice(0, 120) : '');
+    return;
+  }
   const opts = {
     body: task.notes ? task.notes.slice(0, 120) : 'Reminder from DailyLife',
     tag: task.id,

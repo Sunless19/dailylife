@@ -1,1 +1,5 @@
 .claude/
+desktop/build/
+desktop/dist/
+desktop/*.spec
+desktop/version_info.txt

@@ -3,8 +3,15 @@
 A to-do app for today's tasks and the ones months away. It runs on your desktop and phone
 from one codebase and syncs between them through Supabase.
 
-It's a PWA (progressive web app): you open it once in a browser, install it, and from then on
-it has its own icon and window like a normal app. It also opens when you're offline.
+## Get it
+
+- **Windows and Linux:** download the installer from
+  [Releases](https://github.com/Sunless19/dailylife/releases/latest). It's a real desktop app
+  that lives in the system tray, so reminders pop up while its window is closed.
+- **Phone:** open <https://sunless19.github.io/dailylife/> and add it to your home screen.
+  It's a PWA (progressive web app), so it gets its own icon and opens offline.
+
+Sign in with the same account everywhere to sync.
 
 ## What's in it
 
@@ -103,6 +110,20 @@ reminders it found and how many it sent.
   in a Safari tab.
 - Signing out removes that device from push.
 
+## Desktop app
+
+The desktop app ([desktop/app.py](desktop/app.py)) shows the same web app in a native window
+(Edge WebView2 on Windows, WebKitGTK on Linux). It serves the files to itself on
+`127.0.0.1:47821`, which other machines can't reach, and keeps an icon in the system tray. From
+the tray menu you can open it, add a task, turn start-at-login on or off, and quit.
+
+- Run from source: `python desktop/app.py` (needs `pip install pywebview pystray pillow`).
+- Build: `python desktop/build.py`. On Windows this makes `DailyLife.exe` and, when Inno
+  Setup 6 is installed, `DailyLife-Setup-<version>.exe`. On Linux it makes a `.deb`.
+- Release: set the version in `desktop/VERSION`, commit, then push a tag such as `v1.0.1`.
+  [The Release workflow](.github/workflows/release.yml) builds both installers and publishes them.
+- Icon and installer artwork come from `python desktop/make_art.py`.
+
 ## Run it locally
 
 ```powershell
@@ -125,6 +146,8 @@ Then open <http://localhost:5173>.
 | `supabase/schema.sql` | Database tables, security rules, Realtime |
 | `supabase/push.sql` | Push subscription tables and the once-a-minute schedule |
 | `supabase/functions/send-reminders/index.ts` | Server function that sends due reminders |
+| `desktop/` | Desktop app, build script, installer script and artwork |
+| `.github/workflows/release.yml` | Builds the Windows installer and Linux package for each release |
 
 ## Notes
 

@@ -1,0 +1,81 @@
+# Builds the desktop apps and publishes them as a GitHub release.
+# Push a tag like v1.0.1 to release. "Run workflow" builds without releasing (for testing).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Set version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: echo "${GITHUB_REF_NAME#v}" > desktop/VERSION
+      - name: Install tools
+        shell: pwsh
+        run: |
+          python -m pip install pywebview pystray pillow pyinstaller
+          if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup -y --no-progress }
+      - name: Build installer
+        run: python desktop/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: desktop/dist/DailyLife-Setup-*.exe
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "${GITHUB_REF_NAME#v}" > desktop/VERSION
+      - name: Build .deb
+        run: python desktop/build.py
+      - name: Install and smoke-test the package
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb dbus-x11 curl ./desktop/dist/dailylife_*.deb
+          xvfb-run -a dbus-run-session -- timeout 25 dailylife > app.out 2>&1 &
+          sleep 15
+          curl -sf http://127.0.0.1:47821/ | grep -q '<title>DailyLife' && echo "page served"
+          pgrep -f /usr/lib/dailylife/app.py > /dev/null && echo "app running"
+          cat app.out; cat ~/.local/share/dailylife/dailylife.log || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: desktop/dist/dailylife_*.deb
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "DailyLife ${GITHUB_REF_NAME#v}" \
+            --notes-file .github/release-notes.md

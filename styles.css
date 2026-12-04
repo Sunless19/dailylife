@@ -7,15 +7,18 @@
   --border: #e3e5ea;
   --text: #1d2026;
   --muted: #6a707c;
-  --c-myday: #2564cf;
+  --brand-a: #4f7cff;
+  --brand-b: #8b5cf6;
+  --brand: linear-gradient(135deg, var(--brand-a), var(--brand-b));
+  --c-myday: #4f63f0;
   --c-important: #c2399f;
   --c-planned: #0f7b6c;
   --c-all: #5b6170;
   --c-completed: #2f8a3e;
-  --c-list: #2564cf;
+  --c-list: #4f63f0;
   --accent: var(--c-myday);
   --danger: #c93c37;
-  --today: #2564cf;
+  --today: #4f63f0;
   --p1: #3b82c4;
   --p2: #d58a00;
   --p3: #d64541;
@@ -35,14 +38,14 @@
     --border: #343841;
     --text: #e7e9ee;
     --muted: #9aa1ad;
-    --c-myday: #6ea1f5;
+    --c-myday: #8e9cff;
     --c-important: #e47acb;
     --c-planned: #3fbfa9;
     --c-all: #a7adb9;
     --c-completed: #6cc57a;
-    --c-list: #6ea1f5;
+    --c-list: #8e9cff;
     --danger: #ee6b66;
-    --today: #6ea1f5;
+    --today: #8e9cff;
     --p1: #6aa8e3;
     --p2: #f0ad3c;
     --p3: #f06a65;
@@ -80,7 +83,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb
   display: flex; flex-direction: column; gap: 2px; padding: calc(14px + var(--safe-top)) 10px calc(12px + var(--safe-bottom));
   overflow-y: auto; min-height: 0;
 }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; padding: 4px 8px 12px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; padding: 4px 8px 12px; letter-spacing: -.01em; }
+.brand img { border-radius: 7px; box-shadow: 0 2px 8px rgba(91, 92, 246, .35); }
+.brand span { background: var(--brand); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .search-box, .new-list {
   display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 8px; color: var(--muted);
 }
@@ -111,7 +116,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb
   padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-weight: 550;
 }
 .btn:hover { background: var(--hover); }
-.btn.primary { background: var(--c-myday); border-color: transparent; color: #fff; }
+.btn.primary { background: var(--brand); border-color: transparent; color: #fff; box-shadow: 0 2px 10px rgba(91, 92, 246, .3); }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
 .btn.block { width: 100%; }
@@ -287,6 +292,9 @@ dialog::backdrop { background: rgba(10, 12, 16, .45); }
   #task-area { padding: 4px 12px calc(40px + var(--safe-bottom)); }
   #detail { width: 100%; border-left: 0; }
   .task { min-height: 56px; }
+  #add-bar { position: sticky; top: 0; z-index: 5; }
+  #detail { padding-bottom: var(--safe-bottom); }
+  .nav-item { padding: 11px 10px; }
   input, select, textarea { font-size: 16px; } /* stops iOS zooming on focus */
 }
 .push-note { display: flex; gap: 6px; align-items: flex-start; padding: 0 6px; }

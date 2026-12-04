@@ -156,6 +156,7 @@ function renderSidebar() {
   const push = notify.pushStatus();
   const pushText = {
     on: `${icon('bell')} Reminders arrive even when the app is closed`,
+    desktop: `${icon('bell')} Reminders pop up while DailyLife runs. Closing the window keeps it in the tray`,
     'needs-signin': 'Sign in to get reminders when the app is closed',
     unsupported: 'Install the app (Add to Home Screen) to get reminders when it is closed',
     error: `Closed-app reminders failed to set up: ${esc((push.error || '').slice(0, 80))}`,

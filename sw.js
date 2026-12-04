@@ -3,11 +3,11 @@
 // The Supabase library from esm.sh: cache first (versioned URLs).
 // Supabase API calls are never cached.
 
-const CACHE = 'dailylife-v2';
+const CACHE = 'dailylife-v3';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/store.js', 'js/dates.js', 'js/notify.js', 'js/config.js',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {

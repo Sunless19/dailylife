@@ -29,6 +29,7 @@ const P = {
   back: '<path d="M15 18l-6-6 6-6"/>',
   chevron: '<path d="M6 9l6 6 6-6"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-1.9"/>',
   edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
@@ -95,6 +96,27 @@ function inView(t, type = ui.view.type, id = ui.view.id) {
     default: return true;
   }
 }
+
+// ---------- time estimates (minutes) ----------
+
+function fmtDur(min) {
+  if (!min) return '';
+  if (min < 60) return `${min}m`;
+  const h = Math.floor(min / 60), m = min % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+// Accepts "45", "45m", "1.5h", "1h30", "1h 30m", "2 hours".
+function parseDur(raw) {
+  const s = String(raw).trim().toLowerCase().replace(',', '.');
+  if (!s) return null;
+  if (/^\d+(\.\d+)?$/.test(s)) return Math.round(Number(s));
+  const m = s.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*m?(?:in(?:utes?)?)?)?$/);
+  if (!m || (!m[1] && !m[2])) return NaN;
+  return Math.round((Number(m[1] || 0) * 60) + Number(m[2] || 0));
+}
+
+const ESTIMATES = [5, 15, 30, 45, 60, 120, 240, 480];
 
 function matchesQuery(t, q) {
   q = q.toLowerCase();
@@ -181,6 +203,10 @@ function renderHead() {
   const sub = ui.view.type === 'myday' && !ui.query
     ? new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
     : '';
+  const est = ui.query || ui.view.type === 'completed' ? 0 : store.tasks()
+    .filter((t) => !t.completed_at && inView(t))
+    .reduce((n, t) => n + (t.estimate_min || 0), 0);
+  const subLine = [sub, est ? `${icon('clock')} About ${fmtDur(est)} of work` : ''].filter(Boolean).join(' · ');
   const isList = ui.view.type === 'list' && !ui.query;
   const sortable = !ui.query && !['planned', 'completed'].includes(ui.view.type);
   const sort = ui.sort[viewKey()] || 'smart';
@@ -188,7 +214,7 @@ function renderHead() {
     <button class="icon-btn only-mobile" data-action="menu" aria-label="Menu">${icon('menu')}</button>
     <div class="head-title">
       <h1>${m.emoji ? `<span class="emoji">${esc(m.emoji)}</span>` : icon(m.icon)} ${esc(m.title)}</h1>
-      ${sub ? `<div class="muted">${sub}</div>` : ''}
+      ${subLine ? `<div class="muted head-sub">${subLine}</div>` : ''}
     </div>
     <div class="head-actions">
       ${sortable ? `<label class="sort">${icon('chevron')}<select data-field="sort" aria-label="Sort">
@@ -216,6 +242,7 @@ function taskRow(t) {
     const far = !t.completed_at && diff >= 14 ? ` <span class="far">· ${distanceLabel(t.due_date)}</span>` : '';
     meta.push(`<span class="${cls}">${icon('calendar')} ${dueLabel(t.due_date)}${far}</span>`);
   }
+  if (t.estimate_min) meta.push(`<span title="Time needed">${icon('clock')} ${fmtDur(t.estimate_min)}</span>`);
   if (t.recurrence) meta.push(`<span title="${recurrenceLabel(t.recurrence)}">${icon('repeat')}</span>`);
   if (t.reminder_at && !t.completed_at) meta.push(`<span title="${formatReminder(t.reminder_at)}">${icon('bell')}</span>`);
   if (t.notes) meta.push(`<span title="Has notes">${icon('note')}</span>`);
@@ -358,6 +385,13 @@ function renderDetail(force = false) {
       <div class="card">
         <div class="field-label">${icon('flag')} Priority</div>
         <div class="seg">${PRIORITY.map((p, i) => `<button class="seg-btn p${i} ${t.priority === i ? 'on' : ''}" data-action="set-priority" data-value="${i}">${p}</button>`).join('')}</div>
+      </div>
+
+      <div class="card">
+        <div class="field-label">${icon('clock')} Time needed ${t.estimate_min ? `<span class="muted">· ${fmtDur(t.estimate_min)}</span>` : ''}</div>
+        <div class="chips">${ESTIMATES.map((m) => chip('set-estimate', m, fmtDur(m), t.estimate_min === m)).join('')}</div>
+        <div class="field-row"><input data-field="estimate" placeholder="Other: 20m, 1.5h, 3h 15m" value="${t.estimate_min && !ESTIMATES.includes(t.estimate_min) ? fmtDur(t.estimate_min) : ''}">
+          ${t.estimate_min ? `<button class="icon-btn tiny" data-action="estimate-clear" aria-label="Clear time needed">${icon('x')}</button>` : ''}</div>
       </div>
 
       <div class="card">
@@ -563,6 +597,12 @@ document.addEventListener('click', (e) => {
     case 'myday-add': updateTask(sel.id, { my_day: today() }); break;
     case 'myday-remove': updateTask(sel.id, { my_day: null }); break;
     case 'set-priority': updateTask(sel.id, { priority: Number(el.dataset.value) }); break;
+    case 'set-estimate': {
+      const m = Number(el.dataset.value);
+      updateTask(sel.id, { estimate_min: sel.estimate_min === m ? null : m });
+      break;
+    }
+    case 'estimate-clear': updateTask(sel.id, { estimate_min: null }); break;
     case 'due-quick': updateTask(sel.id, { due_date: quickDue(el.dataset.value) }); break;
     case 'due-clear': updateTask(sel.id, { due_date: null }); break;
     case 'rem-quick': updateTask(sel.id, { reminder_at: quickReminder(el.dataset.value, sel) }); break;
@@ -608,6 +648,13 @@ document.addEventListener('change', (e) => {
       break;
     case 'title': if (v.trim()) updateTask(sel.id, { title: v.trim().replace(/\s*\n\s*/g, ' ') }); break;
     case 'notes': updateTask(sel.id, { notes: v }); break;
+    case 'estimate': {
+      const m = parseDur(v);
+      if (m === null) updateTask(sel.id, { estimate_min: null });
+      else if (Number.isFinite(m) && m > 0 && m <= 100000) updateTask(sel.id, { estimate_min: m });
+      else { e.target.classList.add('invalid'); setTimeout(() => e.target.classList.remove('invalid'), 800); }
+      break;
+    }
     case 'due': updateTask(sel.id, { due_date: v || null }); break;
     case 'reminder': updateTask(sel.id, { reminder_at: localInputToIso(v) }); break;
     case 'repeat-freq':
@@ -677,7 +724,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Enter' && (f === 'title') && !e.shiftKey) { e.preventDefault(); tgt.blur(); return; }
-  if (e.key === 'Enter' && f === 'step-title') { tgt.blur(); return; }
+  if (e.key === 'Enter' && (f === 'step-title' || f === 'estimate')) { tgt.blur(); return; }
 
   const typing = tgt.matches?.('input, textarea, select');
   if (e.key === 'Escape') {
@@ -690,6 +737,51 @@ document.addEventListener('keydown', (e) => {
     (e.key === '/' ? $('#search') : $('#add-input')).focus();
   }
 });
+
+// ---------- notes preview on hover ----------
+// Hovering a task that has notes shows them in a small card, without opening the task.
+
+const notePop = document.createElement('div');
+notePop.id = 'note-pop';
+notePop.hidden = true;
+document.body.append(notePop);
+let popTimer = null;
+let popFor = null;
+
+function hideNotePop() {
+  clearTimeout(popTimer);
+  popFor = null;
+  notePop.hidden = true;
+}
+
+function showNotePop(row) {
+  const t = getTask(row.dataset.id);
+  if (!t || !t.notes || sealed(t)) return;
+  notePop.innerHTML = `<div class="note-pop-title">${icon('note')} ${esc(t.title)}</div><div class="note-pop-body"></div>`;
+  notePop.querySelector('.note-pop-body').textContent = t.notes.length > 1200 ? t.notes.slice(0, 1200) + '…' : t.notes;
+  notePop.hidden = false;
+  const r = row.querySelector('.task-body').getBoundingClientRect();
+  const w = Math.min(420, window.innerWidth - 24);
+  const left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+  const h = notePop.offsetHeight;
+  const below = r.bottom + 6;
+  const top = below + h > window.innerHeight - 12 ? Math.max(12, r.top - h - 6) : below;
+  Object.assign(notePop.style, { left: `${left}px`, top: `${top}px`, width: `${w}px` });
+}
+
+if (matchMedia('(hover: hover)').matches) {
+  document.addEventListener('mouseover', (e) => {
+    const row = e.target.closest?.('#task-area .task');
+    if (!row) { if (popFor) hideNotePop(); return; }
+    if (row.dataset.id === popFor) return;
+    hideNotePop();
+    popFor = row.dataset.id;
+    popTimer = setTimeout(() => showNotePop(row), 350);
+  });
+  document.addEventListener('mousedown', hideNotePop);
+  document.addEventListener('scroll', hideNotePop, true);
+  window.addEventListener('blur', hideNotePop);
+}
 
 // ---------- lock dialogs ----------
 

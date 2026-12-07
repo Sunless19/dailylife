@@ -3,7 +3,7 @@
 // The Supabase library from esm.sh: cache first (versioned URLs).
 // Supabase API calls are never cached.
 
-const CACHE = 'dailylife-v4';
+const CACHE = 'dailylife-v5';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/store.js', 'js/dates.js', 'js/notify.js', 'js/lock.js', 'js/config.js',

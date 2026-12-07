@@ -321,3 +321,19 @@ dialog::backdrop { background: rgba(10, 12, 16, .45); }
 .detail-head .btn.small .ic { width: 14px; height: 14px; }
 .detail-head { gap: 6px; }
 .detail-head > span { flex: 1; }
+
+/* ---------- notes preview & time estimate ---------- */
+#note-pop {
+  position: fixed; z-index: 40; pointer-events: none; max-height: 280px; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .25); padding: 10px 12px; font-size: 13.5px;
+  animation: pop-in .12s ease-out;
+}
+@keyframes pop-in { from { opacity: 0; transform: translateY(-3px); } }
+.note-pop-title { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; color: var(--accent); margin-bottom: 6px; }
+.note-pop-title .ic { width: 14px; height: 14px; }
+.note-pop-body { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); line-height: 1.45;
+  -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
+.head-sub { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.head-sub .ic { width: 14px; height: 14px; }
+input.invalid { border-color: var(--danger); }

@@ -34,6 +34,10 @@ Sign in with the same account everywhere to sync.
   (AES-256, key derived with PBKDF2; the password is never stored). Locked tasks can't be
   deleted or completed until you unlock them and remove the lock. Needs
   [supabase/lock.sql](supabase/lock.sql) run once. A forgotten password can't be recovered.
+- **Time needed**: set how long a task should take (quick picks from 5 minutes to 8 hours, or
+  type any amount such as `1h 30m`). Each view shows the total for its open tasks. Needs
+  [supabase/estimate.sql](supabase/estimate.sql) run once.
+- **Notes on hover**: on the desktop, rest the mouse on a task to preview its notes.
 - **Search** across titles, notes and steps. **Sort** each view by Smart, Due date, Priority,
   Newest or A–Z.
 - Keyboard: `n` adds a task, `/` searches, `Esc` closes the open panel.

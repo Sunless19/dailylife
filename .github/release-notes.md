@@ -1,6 +1,7 @@
 ## New in this version
 
-- **Password-locked tasks.** Open a task and tap the lock icon. Its title, notes, steps and links are encrypted with your password. Locked tasks can't be deleted or completed until you unlock them and remove the lock. There's no password recovery: forget it and the contents are gone.
+- **How long a task takes.** Open a task and pick a time under **Time needed** (5m to 8h), or type any amount such as `1h 30m`. The estimate shows in the list, and each view's header shows the total for its unfinished tasks.
+- **Notes on hover.** On the desktop, rest the mouse on a task to see its notes without opening it.
 
 ## Download
 
